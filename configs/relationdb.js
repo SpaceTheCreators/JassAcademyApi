@@ -7,33 +7,40 @@ import { readFile } from "node:fs/promises";
 import { seedDefaults } from "../src/utils/seed.js";
 import "../src/models/index.js";
 
+const dbConfig = {
+  host: process.env.SERVER_HOST || process.env.PGHOST,
+  port: Number(process.env.SERVER_PORT || process.env.PGPORT || 5432),
+  user: process.env.SERVER_USER || process.env.PGUSER,
+  password: process.env.SERVER_PASSWORD || process.env.PGPASSWORD,
+  database: process.env.SERVER_DATABASE || process.env.PGDATABASE
+};
+
 const quoteIdentifier = (value) => `"${String(value).replaceAll("\"", "\"\"")}"`;
 
 const ensureDatabaseExists = async () => {
   const adminSequelize = new Sequelize({
     dialect: PostgresDialect,
     database: "postgres",
-    user: process.env.SERVER_USER,
-    password: process.env.SERVER_PASSWORD,
-    host: process.env.SERVER_HOST,
-    port: Number(process.env.SERVER_PORT || 5432),
+    user: dbConfig.user,
+    password: dbConfig.password,
+    host: dbConfig.host,
+    port: dbConfig.port,
     ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: false } : false,
     logging: false
   });
 
   try {
     await adminSequelize.authenticate();
-    const databaseName = process.env.SERVER_DATABASE;
     const [rows] = await adminSequelize.query(
       "SELECT 1 FROM pg_database WHERE datname = $name",
       {
-        bind: { name: databaseName }
+        bind: { name: dbConfig.database }
       }
     );
 
     if (!rows.length) {
-      await adminSequelize.query(`CREATE DATABASE ${quoteIdentifier(databaseName)};`);
-      console.log(`> Base de datos creada: ${databaseName}`);
+      await adminSequelize.query(`CREATE DATABASE ${quoteIdentifier(dbConfig.database)};`);
+      console.log(`> Base de datos creada: ${dbConfig.database}`);
     }
   } finally {
     await adminSequelize.close();
@@ -64,7 +71,7 @@ const dbConnectPostgres = async () => {
       }
     }
     await seedDefaults();
-    console.log(`> Conexion establecida con PostgreSQL (${process.env.SERVER_DATABASE})`);
+    console.log(`> Conexion establecida con PostgreSQL (${dbConfig.database})`);
   } catch (error) {
     console.log(`> PostgreSQL error de conexion: ${error.name}: ${error.message}`);
   }
